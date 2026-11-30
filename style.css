@@ -127,16 +127,25 @@ textarea { resize: vertical; line-height: 1.7; }
 .choice-help { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f3edfd; color: #48376b; font-size: .9rem; }
 .choice-help .text-btn { padding: 5px 4px 2px 0; }
 .choice-example { margin-top: 3px; }
-.review-top { position: sticky; z-index: 1; top: 0; background: #fff; padding-block: 7px; margin-bottom: 5px; }
-.review-section { padding: 15px; border: 1px solid var(--line); border-radius: 12px; margin-top: 14px; }
-.review-section > .field > span { font-size: 1.03rem; }
-.review-section textarea { scroll-margin-top: 65px; }
-.review-questions { padding: 10px 13px; border-radius: 9px; background: #f8f3ff; }
-.review-questions .fields { gap: 9px; }
-.review-questions textarea { background: #fff; }
-.review-finish { margin-top: 16px; }
-.review-finish .actions { margin-top: 9px; }
-.review-hint { margin-top: 10px; }
+.review-top { margin-bottom: 20px; }
+.review-progress { margin-bottom: 8px; font-weight: 700; }
+.review-next { display: inline-block; margin: 8px 0 0 9px; }
+.review-document { padding: clamp(14px, 3vw, 24px); border: 1px solid var(--line); border-radius: 13px; background: #fdfcff; }
+.review-school { color: var(--muted); font-size: .9rem; }
+.review-school span { display: inline-block; margin-left: 6px; }
+.review-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 15px; }
+.review-section-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 7px; }
+.review-section-title h3 { font-size: 1.06rem; }
+.review-state { color: #775332; font-size: .82rem; font-weight: 700; }
+.review-state.ready { color: #356e5c; }
+.review-prose { margin-top: 5px; line-height: 1.86; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-help { color: var(--muted); margin-bottom: 8px; }
+.review-section-actions { margin-top: 7px; }
+.review-question { margin-top: 12px; padding: 11px; border-radius: 9px; background: #f3edfe; }
+.review-question textarea { background: #fff; }
+.review-question .review-help { margin: 7px 0; }
+.review-example { margin-top: 19px; }
+.review-example .guide-block p { line-height: 1.75; }
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 15px 3px 25px; font-size: .875rem; color: var(--muted); }
 dialog { width: min(648px, calc(100% - 32px)); max-height: 88vh; border: 1px solid var(--line); border-radius: 18px; padding: 25px; color: inherit; }
 dialog::backdrop { background: #24173a88; }
