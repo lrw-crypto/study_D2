@@ -358,7 +358,8 @@ const draftReady = () => titles.every((_, i) => sectionComplete(i));
 
 function noteSentence(text, prefix, complete = /$^/) {
   if (!text) return '';
-  const sentence = /^(?:我|我們|在|當時|高[一二三]|上課時|實習時|後來|一開始)[^\n]|[。！？!?](?=.)/.test(text) || complete.test(text)
+  const hasSentence = /^(?:我|我們|在|當時|高[一二三]|上課時|實習時|後來|一開始)[^\n]|(?:[^\n][讓使]|[，,]\s*)我|[。！？!?](?=.)/.test(text);
+  const sentence = hasSentence || complete.test(text)
     ? text : prefix + text;
   return /[。！？!?]$/.test(sentence) ? sentence : sentence.replace(/[，、,：:]$/, '') + '。';
 }
