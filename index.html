@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="四技二專甄選入學第二階段的 D2 學習歷程自述寫作引導。">
+  <title>D2 學習歷程自述｜我的備審筆記</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="writing-options.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-row">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">D2</span><span>我的備審筆記</span></div>
+    <div class="top-actions">
+      <button type="button" class="text-btn" id="guide-button">寫作範例</button>
+      <button type="button" class="button outline compact" id="demo-button">試用範例</button>
+    </div>
+  </div></header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow">四技二專甄選入學 <span>／</span> 第二階段</p>
+        <h1 id="page-title">學習歷程自述<span>。</span></h1>
+        <p class="hero-description">先選想去的校系，再把高中三年裡做過的事、遇到的難題，寫成一份自己的自述。</p>
+      </div>
+      <div class="notebook" aria-hidden="true">
+        <div class="back-page"></div><div class="front-page"><div class="binding"><i></i><i></i><i></i><i></i></div>
+          <div class="note-lines"><i></i><i></i><i></i><i></i></div><div class="note-check">✓</div>
+        </div><div class="sparkle">✦</div>
+      </div>
+    </section>
+    <div id="demo-banner" class="demo-banner" hidden>你正在試用虛構學生的範例。<button type="button" class="text-btn" id="exit-demo">回到我的草稿</button></div>
+    <nav class="steps" id="steps" aria-label="撰寫步驟"></nav>
+    <div class="workspace">
+      <section class="sheet" id="sheet" aria-labelledby="step-title"></section>
+      <aside id="sidebar" class="sidebar" aria-label="寫作提示"></aside>
+    </div>
+    <footer class="footer"><span id="save-status" role="status">草稿儲存在這個瀏覽器</span><a href="https://www.jctv.ntut.edu.tw/enter42/apply/" target="_blank" rel="noopener noreferrer">甄選入學官方資訊</a></footer>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="button outline compact" aria-label="關閉寫作範例">關閉</button></form>
+    <h2 id="guide-title">寫作範例</h2>
+    <p>先寫一個你能說清楚的小故事。平常的作業、實習課或打工，都可以成為素材。</p>
+    <div class="guide-block"><h3>學習歷程反思</h3><p>高二園遊會後，我負責整理預購單。紙本和手機留言會重複，我就把訂單改填同一張表，並加上「已付款」欄。後來同學接手時，可以直接看表格核對。我才發現，先想清楚下一個人需要看什麼，表才做得好用。</p></div>
+    <div class="guide-block"><h3>就讀動機</h3><p>可以從一件做過的事寫起，再挑一門從系網查到的課。說出你還想弄懂什麼，讓課名跟你的問題接得起來。</p></div>
+    <div class="guide-block"><h3>未來學習計畫與生涯規劃</h3><p>從一個做得到的小目標開始。像是開學前先練習整理一份資料，入學後再試著用課堂學到的方法做一份小作品。職涯方向還在探索，也可以寫你想怎麼試。</p></div>
+    <div class="guide-block"><h3>同一件事可以怎麼放？</h3><p>B-1 放專題或實習成果，C 放個別多元表現，D-1 說明選了哪些多元表現與共同收穫。D-2 可以帶到同一經驗，用一兩句交代背景，接著寫它如何改變你的學習或影響你的選系。</p></div>
+  </dialog>
+  <dialog id="assistant-dialog" aria-labelledby="assistant-title">
+    <form method="dialog"><button class="button outline compact" aria-label="關閉 AI 指令">關閉</button></form>
+    <h2 id="assistant-title">使用外部 AI</h2>
+    <p id="assistant-info"></p>
+    <label class="field"><span>可編輯的 AI 指令</span><textarea id="assistant-prompt" rows="9"></textarea></label>
+    <div class="actions"><button class="button primary" id="copy-prompt" type="button">複製 AI 指令</button><a class="button outline" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">開啟 ChatGPT</a><a class="button outline" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">開啟 Gemini</a></div>
+    <div class="guide-block" id="options-import" hidden>
+      <label class="field"><span>貼上 AI 回覆的選項</span><textarea id="options-response" rows="4" maxlength="18000" placeholder="把 AI 回覆中的選項內容完整貼在這裡。"></textarea></label>
+      <div class="actions"><button type="button" class="button primary" id="import-options">套用到這個校系</button></div>
+    </div>
+    <p class="feedback" id="assistant-status" role="status"></p>
+  </dialog>
+  <article id="print-copy" aria-hidden="true"></article>
+</body>
+</html>
