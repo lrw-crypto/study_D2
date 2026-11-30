@@ -5,7 +5,7 @@ const steps = [
   ['高中反思', '說一件高中時做過的事', '從一堂課、實習、專題或校園活動開始。用短句就可以，先把過程寫清楚。'],
   ['就讀動機', '這個校系哪裡吸引你？', '從自己的經驗出發，挑一項你真的想接觸的課程或資源。'],
   ['未來計畫', '如果錄取，你打算怎麼學？', '想一個開學前做得到的小目標，再想入學後想試的課程、專題或方向。'],
-  ['草稿定稿', '讀一遍，改成自己的口吻', '確認高中經歷、校系資料和計畫，把草稿改成你在面試時也能自然說出的樣子。'],
+  ['整理草稿', '把筆記整理成草稿', '按「整理成草稿」，把前面寫過的筆記變成段落。需要補充的地方也可以直接在這頁寫。'],
 ];
 const titles = ['學習歷程反思', '就讀動機', '未來學習計畫與生涯規劃'];
 const groups = [
@@ -305,16 +305,60 @@ function materialText(input) {
   return template.test(content) || !/[\p{L}\p{N}]/u.test(content) ? '' : content;
 }
 
-const draftReady = () => titles.every((_, i) => materialText(state.drafts[i]));
 const notesDraft = (group) => group.filter(([name]) => name !== 'vocSubject').map(([name]) => value(name)).filter(Boolean).join('\n\n');
+
+function canRefreshDraft(i) {
+  const current = state.drafts[i]?.trim();
+  return !current || current === state.assembledDrafts?.[i] || current === notesDraft(groups[i]);
+}
+
+const missingNotes = (group) => group.filter(([name, , , optional]) => !optional && !materialText(value(name)));
+
+const draftReady = () => titles.every((_, i) =>
+  materialText(state.drafts[i]) && (!canRefreshDraft(i) || (state.basis === basis() && !missingNotes(groups[i]).length)));
+
+function noteSentence(text, prefix, complete = /$^/) {
+  if (!text) return '';
+  const sentence = /^(?:我|我們|在|當時|高[一二三]|上課時|實習時|後來|一開始)[^\n]|[。！？!?](?=.)/.test(text) || complete.test(text)
+    ? text : prefix + text;
+  return /[。！？!?]$/.test(sentence) ? sentence : sentence.replace(/[，、,：:]$/, '') + '。';
+}
+
+function planSentence(text, timing, complete, fragment) {
+  if (!text) return '';
+  const prefix = /^(?:想|希望|打算|會|預計|計畫)/.test(text) ? '我'
+    : /^(?:先|多|再|把|用|做|學|練習|複習|預習|參與|參加|準備|加強|整理|完成|嘗試|建立|探索|了解|找|考|從|接觸|提高|就業|升學)/.test(text) ? '我想'
+      : fragment;
+  const action = noteSentence(text, prefix, complete);
+  return complete.test(text) ? action : timing + action;
+}
+
+function draftsFromNotes() {
+  const answers = Object.fromEntries(notes.map(([name]) => [name, materialText(value(name))]));
+  const { vocSubject: subject, experience, difficulty, action, reflection, interest, course, connection, before, during, after } = answers;
+  const opening = subject && !experience.includes(subject) ? `在${subject}時，` : '';
+  const role = /(?:準度|精度|誤差|的重要性)$/.test(experience) ? '我留意的是' : '我負責';
+  const experienceLine = experience && opening && !/^(?:在|高[一二三]|當時|一開始)/.test(experience)
+    ? opening + noteSentence(experience, role)
+    : noteSentence(experience, role);
+  const courseLine = course && (interest || connection) && !admission().blocked && ![interest, connection].some((line) => line.includes(course))
+    ? `我也想了解「${course}」的內容。` : '';
+  return [
+    [experienceLine, noteSentence(difficulty, '當時，'), noteSentence(action, '我'), noteSentence(reflection, '我體會到', /^(?:下次|以後)/)],
+    [noteSentence(interest, /^(?:想|希望|對)/.test(interest) ? '我' : '我想了解'), courseLine,
+      noteSentence(connection, /^(?:想|希望|打算)/.test(connection) ? '我' : '我想學會')],
+    [planSentence(before, '入學前，', /(?:開學前|入學前)/, '我想先練習'),
+      planSentence(during, '入學後，', /(?:開學後|入學後|上大學|大學時|大[一二三四])/, '我想進一步學習'),
+      planSentence(after, '畢業後，', /(?:畢業後|未來|目前)/, '我想了解')],
+  ].map((sentences) => sentences.filter(Boolean).join(''));
+}
 
 function polishMaterial() {
   return groups.map((group, i) => {
     const answers = group.map(([field, question, , optional]) => ({
       field, question, optional, answer: materialText(value(field)),
     }));
-    const rawDraft = materialText(state.drafts[i]);
-    const draft = rawDraft !== notesDraft(group) && rawDraft !== state.assembledDrafts?.[i] ? rawDraft : '';
+    const draft = canRefreshDraft(i) ? '' : materialText(state.drafts[i]);
     // Short labels in a draft box are topic cues. Completed brief answers belong in the guided notes.
     const hasDraft = draft.replace(/[^\p{L}\p{N}]/gu, '').length >= 16;
     return {
@@ -325,37 +369,34 @@ function polishMaterial() {
   });
 }
 
-function polishStatus(material) {
-  if (material.every(({ missing }) => !missing.length)) {
-    return '<p class="small">三段已有可用素材，可以交給 AI 潤稿。送出前請先移除姓名、學號等個資。</p>';
-  }
-  return `<div class="prompt-box"><h3>先補一點素材，再用 AI 潤稿</h3>
-    <p>回到下列問題，用自己的話寫短句就好。也可以直接在下方寫出該段重點。</p>
-    <ul class="polish-list">${material.map(({ missing }, i) => missing.length ? `<li><strong>${titles[i]}</strong>
-      <ul>${missing.map(({ field, question }) => `<li><button type="button" class="text-btn" data-action="fill-note" data-note="${field}">${escape(question)}</button></li>`).join('')}</ul></li>` : '').join('')}</ul>
-  </div>`;
-}
-
-function updatePolishStatus() {
-  const status = $('#polish-status');
-  if (!status) return;
-  const material = polishMaterial();
-  const content = polishStatus(material);
-  if (status.innerHTML !== content) status.innerHTML = content;
-  const trigger = $('[data-action="polish"]');
-  trigger.disabled = pending || material.some(({ missing }) => missing.length);
+function updateReviewActions() {
+  if (state.step !== 4) return;
+  const ready = draftReady();
+  $('#review-export').querySelectorAll('button').forEach((item) => { item.disabled = !ready; });
+  const polish = $('[data-action="polish"]');
+  if (polish) polish.disabled = pending || polishMaterial().some(({ missing }) => missing.length);
 }
 
 function reviewPage() {
-  const ready = draftReady();
-  const disabled = !ready || !state.confirmed;
-  const material = polishMaterial();
-  return `<div class="review-top"><div class="actions">${button('assemble', '用筆記整理草稿')}${button('polish', ai ? 'AI 自然潤稿' : '用外部 AI 潤稿', 'primary', pending || material.some(({ missing }) => missing.length))}${demo ? button('example', '載入定稿範例') : ''}</div></div>
-  <div id="polish-status" aria-live="polite">${polishStatus(material)}</div>
-  ${state.basis && state.basis !== basis() ? '<p class="prompt-box">前面的筆記或校系資料有更新。請對照目前的文字，再確認定稿。</p>' : ''}
-  ${titles.map((title, i) => `<div class="review-section"><label class="field"><span>${title}</span><textarea rows="6" data-draft="${i}" maxlength="6000" placeholder="可直接撰寫，或貼上 AI 潤飾後的段落。">${escape(state.drafts[i])}</textarea></label></div>`).join('')}
-  <label class="review-check"><input type="checkbox" id="confirm-draft" ${state.confirmed ? 'checked' : ''} ${ready ? '' : 'disabled'}><span>我已用自己的話讀過這三段，確認經歷、校系及課程資訊都正確。</span></label>
-  <div class="actions">${button('copy', '複製自述', 'outline', disabled)}${button('download', '下載文字檔', 'outline', disabled)}${button('print', '列印或存成 PDF', 'outline', disabled)}</div>${navigation()}`;
+  const disabled = !draftReady();
+  return `<div class="actions review-top">${button('assemble', '整理成草稿', 'primary')}${demo ? button('example', '看完整範例') : ''}</div>
+  <p class="feedback" id="feedback" role="status"></p>
+  ${state.basis && state.basis !== basis() ? '<p class="small review-hint">筆記有更新。按「整理成草稿」，就能更新網站整理的段落。</p>' : ''}
+  ${titles.map((title, i) => {
+    const missing = canRefreshDraft(i) || !materialText(state.drafts[i]) ? missingNotes(groups[i]) : [];
+    return `<section class="review-section"><label class="field"><span>${title}</span><textarea rows="4" data-draft="${i}" maxlength="9000" placeholder="寫好筆記後可自動整理，也可以直接寫在這裡。">${escape(state.drafts[i])}</textarea></label>
+      ${missing.length ? `<details class="disclosure review-questions" open><summary>在這裡補幾句</summary>
+        <div class="fields">${missing.map(([name, question, example]) => field(name, question, example, { rows: 1 })).join('')}</div>
+      </details>` : ''}</section>`;
+  }).join('')}
+  <div class="review-finish" id="review-export">
+    <p class="small">讀過三段並確認是自己的經驗與計畫，再複製或下載。</p>
+    <div class="actions">${button('copy', '確認並複製', 'outline', disabled)}</div>
+    <p class="feedback" id="export-status" role="status"></p>
+    <details class="disclosure"><summary>其他儲存方式</summary><div class="actions">
+      ${button('download', '下載文字檔', 'outline', disabled)}${button('print', '列印或存成 PDF', 'outline', disabled)}</div></details>
+  </div>
+  ${ai ? `<details class="disclosure"><summary>AI 潤稿</summary><p class="small">會將筆記和草稿送給已設定的 AI 服務，請先移除個資。</p><div class="actions">${button('polish', '在這裡潤稿', 'outline', pending || polishMaterial().some(({ missing }) => missing.length))}</div></details>` : ''}${navigation()}`;
 }
 function sidebar() {
   const tips = [
@@ -385,7 +426,7 @@ function sidebar() {
 }
 function updateSteps() {
   $('#steps').innerHTML = steps.map(([label], i) => {
-    const done = i === 0 ? targetReady() : i === 4 ? state.confirmed : groups[i - 1].every(([name, , , optional]) => optional || value(name));
+    const done = i === 0 ? targetReady() : i === 4 ? state.confirmed && draftReady() : groups[i - 1].every(([name, , , optional]) => optional || value(name));
     return `<button class="step ${done ? 'done' : ''}" data-step="${i}" ${i === state.step ? 'aria-current="step"' : ''} ${i && !targetReady() ? 'disabled' : ''}><span aria-hidden="true" class="step-number">${done && i !== state.step ? '✓' : i + 1}</span><span>${label}</span></button>`;
   }).join('');
 }
@@ -394,7 +435,7 @@ function render(focus = false) {
   const [, title, intro] = steps[i];
   updateSteps();
   $('#sheet').innerHTML = `<p class="step-label">步驟 ${i + 1}／${steps.length}</p><h2 id="step-title" tabindex="-1">${title}</h2><p class="intro">${intro}</p>
-  <form id="step-form">${i === 0 ? targetPage() : i === 4 ? reviewPage() : writingPage()}<p class="feedback" id="feedback" role="status"></p></form>`;
+  <form id="step-form">${i === 4 ? reviewPage() : `${i === 0 ? targetPage() : writingPage()}<p class="feedback" id="feedback" role="status"></p>`}</form>`;
   $('#sidebar').innerHTML = sidebar();
   $('#demo-banner').hidden = !demo;
   $('#demo-button').hidden = demo;
@@ -502,7 +543,7 @@ async function callAI(task, trigger) {
     return;
   }
   if (!ai) {
-    showExternal(task);
+    if (task !== 'polish') showExternal(task);
     return;
   }
   if (pending) return;
@@ -570,8 +611,8 @@ async function callAI(task, trigger) {
     }
   } catch (error) {
     if (state !== saved || state.step !== step || lookupKey() !== identifier) return;
-    if (task === 'polish' && polishMaterial().some(({ missing }) => missing.length)) {
-      feedback('筆記或草稿已有更新，請補上目前列出的問題後再試。', true);
+    if (task === 'polish') {
+      feedback('AI 暫時無法使用。你可以按「整理成草稿」，直接用這頁的筆記整理。', true);
       return;
     }
     showExternal(task);
@@ -581,23 +622,25 @@ async function callAI(task, trigger) {
     pending = false;
     trigger.removeAttribute('aria-busy');
     trigger.disabled = task === 'options' && (admission().blocked || (!optionSource() && !vocProfile().ordered.length));
-    updatePolishStatus();
+    updateReviewActions();
   }
 }
 function assemble(example = false) {
-  if (!example && !notes.some(([name]) => name !== 'vocSubject' && value(name))) {
-    feedback('前面還沒有筆記，你也可以直接在這一頁開始寫。', true);
+  const generated = example ? finishedExample : draftsFromNotes();
+  const refresh = titles.map((_, i) => example || canRefreshDraft(i));
+  if (!example && !generated.some(Boolean) && !state.drafts.some(materialText)) {
+    feedback('先在任一段下方回答一個問題，用短句就可以。', true);
+    ($('.review-questions textarea') || $('[data-draft="0"]'))?.focus();
     return;
   }
-  if (state.drafts.some((draft) => draft?.trim()) &&
-      !window.confirm('要取代目前這裡的三段草稿嗎？')) return;
-  state.drafts = example ? [...finishedExample] : groups.map(notesDraft);
-  state.assembledDrafts = example ? [] : [...state.drafts];
+  state.drafts = generated.map((text, i) => refresh[i] ? text : state.drafts[i]);
+  state.assembledDrafts = example ? [] : generated.map((text, i) => refresh[i] ? text : null);
   state.basis = basis();
   state.confirmed = false;
   save();
   render();
-  feedback(example ? '這三段示範如何把園遊會的經驗連到科系課程和未來計畫。' : '已把原筆記排進三段。請補上轉折句，並調整成自己的語氣。');
+  $(`[data-action="${example ? 'example' : 'assemble'}"]`).focus();
+  feedback(draftReady() ? '草稿已整理好，可以直接改成自己的語氣。' : '已有的筆記已整理。可在段落下方補幾句，再按一次「整理成草稿」。');
 }
 function exportText() {
   return `學習歷程自述\n${schoolName()}\n\n${titles.map((title, i) => `${title}\n${state.drafts[i].trim()}`).join('\n\n')}\n`;
@@ -612,7 +655,11 @@ async function copyText(area) {
   }
 }
 async function exportDraft(action) {
-  if (!state.confirmed || !draftReady()) return;
+  if (!draftReady()) return;
+  state.confirmed = true;
+  state.basis = basis();
+  save();
+  updateSteps();
   if (action === 'copy') {
     const temporary = document.createElement('textarea');
     temporary.value = exportText();
@@ -620,7 +667,8 @@ async function exportDraft(action) {
     document.body.append(temporary);
     const copied = await copyText(temporary);
     temporary.remove();
-    feedback(copied ? '已複製學習歷程自述。' : '無法使用剪貼簿，可以改用下載文字檔。', !copied);
+    const status = $('#export-status');
+    if (status) status.textContent = copied ? '已複製學習歷程自述。' : '無法使用剪貼簿，可以改用下載文字檔。';
   }
   if (action === 'download') {
     const url = URL.createObjectURL(new Blob(['\ufeff', exportText()], { type: 'text/plain;charset=utf-8' }));
@@ -755,30 +803,11 @@ $('#sheet').addEventListener('input', (event) => {
     return;
   }
   state.confirmed = false;
-  const checkbox = $('#confirm-draft');
-  if (checkbox) {
-    checkbox.checked = false;
-    checkbox.disabled = !draftReady();
-    $('#sheet').querySelectorAll('[data-action="copy"], [data-action="download"], [data-action="print"]').forEach((item) => { item.disabled = true; });
-    updatePolishStatus();
-  }
+  if ($('#export-status')) $('#export-status').textContent = '';
+  updateReviewActions();
   updateSteps();
   save();
 });
-$('#sheet').addEventListener('change', (event) => {
-  if (event.target.id !== 'confirm-draft') return;
-  if (event.target.checked && !draftReady()) {
-    event.target.checked = false;
-    feedback('草稿還有「待補」或「待確認」的標記，請先完成這些地方。', true);
-    return;
-  }
-  state.confirmed = event.target.checked;
-  if (state.confirmed) state.basis = basis();
-  save();
-  render();
-  $('#confirm-draft').focus();
-});
-
 $('.workspace').addEventListener('click', async (event) => {
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
@@ -787,17 +816,6 @@ $('.workspace').addEventListener('click', async (event) => {
     case 'target': go(0); break;
     case 'back': go(state.step - 1); break;
     case 'next': if (validateTarget()) go(state.step + 1); break;
-    case 'fill-note': {
-      const name = trigger.dataset.note;
-      const index = groups.findIndex((group) => group.some(([field]) => field === name));
-      if (index < 0) break;
-      go(index + 1);
-      const input = $(`[data-field="${name}"]`);
-      input.focus();
-      const blank = /［待補[^］]*］/.exec(input.value);
-      if (blank) input.setSelectionRange(blank.index, blank.index + blank[0].length);
-      break;
-    }
     case 'lookup':
     case 'voc-lookup':
     case 'options':
@@ -845,7 +863,9 @@ $('.workspace').addEventListener('click', async (event) => {
     }
     case 'assemble': assemble(); break;
     case 'example': if (demo) assemble(true); break;
-    default: await exportDraft(action);
+    case 'copy':
+    case 'download':
+    case 'print': await exportDraft(action); break;
   }
 });
 
