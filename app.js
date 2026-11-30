@@ -67,6 +67,12 @@ const target = () => ({ school: value('school'), department: value('department')
 const targetKey = () => JSON.stringify(target());
 const vocSchool = () => ({ school: value('vocSchool'), department: value('vocDepartment'), year: value('vocYear') });
 const vocKey = () => JSON.stringify(vocSchool());
+const admission = () => admissions.assess({
+  exam: value('examGroup'), intake: value('admissionGroup'), year: value('year'),
+  department: value('department'), vocDepartment: value('vocDepartment'),
+});
+const targetFields = ['sourceUrl', 'sourceNotes', 'admissionGroup'];
+const targetDetails = () => Object.fromEntries(targetFields.map((name) => [name, value(name)]));
 const vocResearch = () => state.vocResearch?.target === vocKey() ? state.vocResearch : null;
 const vocPlan = () => value('vocSourceNotes') || (vocResearch()?.sources?.length ? vocResearch().text : '');
 const schoolName = () => [value('school'), value('department')].filter(Boolean).join(' ');
@@ -74,10 +80,13 @@ const targetReady = () => Boolean(value('school') && value('department') && /^\d
 const research = () => state.research?.target === targetKey() ? state.research : null;
 const basis = () => JSON.stringify([
   target(), ...notes.filter(([name]) => name !== 'vocSubject').map(([name]) => value(name)), research()?.text, value('sourceUrl'), value('sourceNotes'),
+  ...(value('examGroup') || value('admissionGroup') ? [value('examGroup'), value('admissionGroup')] : []),
   ...(value('vocDepartment') || value('vocSchool') || vocPlan() ? [vocKey(), vocPlan(), value('vocSourceUrl'), value('vocSubject')] : []),
 ]);
-const optionSource = () => value('sourceNotes') || (research()?.sources?.length ? research().text : '');
-const optionScope = () => JSON.stringify([target(), optionSource(), vocKey(), vocPlan()]);
+const optionSource = () => admission().blocked ? '' : value('sourceNotes') || (research()?.sources?.length ? research().text : '');
+const optionScope = () => JSON.stringify([target(), optionSource(), vocKey(), vocPlan(),
+  ...(value('examGroup') || value('admissionGroup') || admission().blocked ? [value('examGroup'), value('admissionGroup'), admission().blocked] : []),
+]);
 const customOptions = () => state.aiOptions?.scope === optionScope() ? state.aiOptions.options : null;
 const pickedOptions = () => state.guideSelection?.scope === optionScope() ? state.guideSelection.options : {};
 const escape = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -115,6 +124,7 @@ function researchCard(item) {
 }
 
 function optionsStatus() {
+  if (admission().blocked) return '請先核對招生群類。高中反思仍會依你的高職科別與課程提供情境和例句。';
   if (customOptions()) return '已套用 AI 選項。可以開始選高職經驗與想修的大學課程。';
   const source = optionSource();
   const names = writingGuide.courses(source);
@@ -128,7 +138,7 @@ function updateOptionsStatus() {
   const message = optionsStatus();
   if (output.textContent !== message) output.textContent = message;
   const trigger = $('[data-action="options"]');
-  if (!trigger.hasAttribute('aria-busy')) trigger.disabled = !optionSource() && !vocProfile().ordered.length;
+  if (!trigger.hasAttribute('aria-busy')) trigger.disabled = admission().blocked || (!optionSource() && !vocProfile().ordered.length);
 }
 
 function vocProfile() {
@@ -136,7 +146,7 @@ function vocProfile() {
   const selected = pickedOptions().vocSubject || (state.vocSubjectScope === vocKey() ? value('vocSubject') : '');
   return vocational.profile({
     highSchool: vocSchool(), source: vocPlan(), subjects: writingGuide.courses,
-    department: value('department'), universitySource: optionSource(),
+    department: admission().blocked ? '' : value('department'), universitySource: optionSource(),
     universityCourse: optionSource().replace(/\s+/g, '').includes(course.replace(/\s+/g, '')) ? course : '',
     selected: selected === '自行填寫' ? '' : selected,
   });
@@ -164,7 +174,7 @@ function vocationPage() {
         ${field('vocSchool', '就讀高職', '例如草屯商工', { optional: true })}
         ${field('vocDepartment', '高職科別', '例如機械科', { optional: true, attrs: 'list="voc-departments"' })}
       </div>
-      <datalist id="voc-departments"><option value="機械科"><option value="資料處理科"><option value="會計事務科"></datalist>
+      <datalist id="voc-departments">${Object.keys(admissions.departments).map((name) => `<option value="${name}">`).join('')}</datalist>
       ${field('vocYear', '入學高職的學年度（民國）', '例如 114', { optional: true, max: 3, attrs: 'inputmode="numeric" pattern="[0-9]{2,3}"' })}
     </div>
     <div class="actions form-note">${button('voc-lookup', '用 AI 查高職課程計畫')}${button('voc-search', '搜尋學校課程計畫')}</div>
@@ -180,6 +190,43 @@ function vocationPage() {
   </section>`;
 }
 
+function groupSelect(name, label, exam, placeholder) {
+  const options = admissions.groupOptions(value('year'), exam).map(([code, caption]) =>
+    `<option value="${code}" ${value(name) === code ? 'selected' : ''}>${code} ${caption}</option>`).join('');
+  return `<label class="field"><span>${label}</span><select data-field="${name}"><option value="">${placeholder}</option>${options}</select></label>`;
+}
+
+function admissionStatus() {
+  const check = admission();
+  const profile = admissions.departmentProfile(value('vocDepartment'));
+  const hint = profile
+    ? `<p class="small admission-hint">本科常見方向為 ${profile[0]} ${admissions.groups[profile[0]]}。找志願時可搜尋${profile[2]}。</p>` : '';
+  return `<p class="admission-message${check.blocked ? ' admission-alert' : ''}">${escape(check.message)}</p>${hint}`;
+}
+
+function admissionPage() {
+  const rows = Object.entries(admissions.departments).map(([name, [code, feature, directions]]) =>
+    `<li><strong>${name}｜${code} ${admissions.groups[code]}</strong><br>課程特色　${feature}<br>找志願時可搜尋　${directions}</li>`).join('');
+  return `<section class="source-entry admission-entry" aria-labelledby="admission-title">
+    <h3 id="admission-title">先核對甄選入學的群類</h3>
+    <p class="small">這裡核對的是四技二專甄選入學一般組。先看當年度招生分則，確認你要填的校系組和名額列在哪一個招生群類。</p>
+    <div class="fields two-col">
+      ${groupSelect('examGroup', '我報考的統測群類', true, '尚未確認統測群類')}
+      ${groupSelect('admissionGroup', '這個志願的招生群類', false, '尚未查到招生群類')}
+    </div>
+    <div id="admission-status" role="status">${admissionStatus()}</div>
+    <p class="small">${link(admissions.officialUrl, '查甄選簡章與招生分則')} · ${link(admissions.ruleUrl, '查群類對應與 21 資管類規則')} · ${link(admissions.subjectQueryUrl, '查 116 學年度統測採計科目')}</p>
+    <details class="disclosure"><summary>草屯商工六科特色與常見升學方向</summary>
+      <p class="small">高職課程與本科常見統測方向可用來找志願。商管群也可查甄選的 21 資管類。報名時要核對你實際考的群類及該志願的招生分則。</p>
+      <ul class="admission-list">${rows}</ul>
+      <p class="small">${link(admissions.coursePlanUrl, '草屯商工 114 學年度課程計畫')}</p>
+    </details>
+    <details class="disclosure"><summary>有哪些升學管道？</summary>
+      <ul class="admission-list">${admissions.pathways.map(([label, description, url]) => `<li>${link(url, label)}<br>${description}</li>`).join('')}</ul>
+    </details>
+  </section>`;
+}
+
 function targetPage() {
   return `<div class="fields">
     <div class="two-col">${field('school', '學校名稱', '例如國立高雄科技大學', { required: true })}
@@ -190,21 +237,23 @@ function targetPage() {
   <p class="small form-note">${ai ? '查詢時只送出你填的學校、科系及學年度。' : '可複製查詢指令，到 ChatGPT 或 Gemini 查找官方資料。'}</p>
   ${researchCard(research())}
   ${vocationPage()}
+  ${admissionPage()}
   <details class="disclosure source-entry" id="university-source" open>
     <summary>貼上目標大學校系的課程資料</summary>
     <div class="fields">${field('sourceUrl', '官方連結', 'https://…', { optional: true, max: 800, attrs: 'type="url"' })}
     ${field('sourceNotes', '課名或 AI 查到的課程摘要', '可以貼上課名、課程內容、系上特色或審查重點。', { rows: 4, optional: true, max: 12000 })}</div>
     <p class="small form-note" id="options-status" role="status">${escape(optionsStatus())}</p>
-    <div class="actions">${button('options', '用 AI 產生更多選項', 'outline', !optionSource() && !vocProfile().ordered.length)}</div>
+    <div class="actions">${button('options', '用 AI 產生更多選項', 'outline', admission().blocked || (!optionSource() && !vocProfile().ordered.length))}</div>
   </details>${navigation('開始寫高中反思')}`;
 }
 
 function choicesFor(name) {
   const source = optionSource();
   const ownCourse = value('course');
+  const blocked = admission().blocked;
   return writingGuide.forField(name, {
-    source, department: value('department'), custom: customOptions(), picked: pickedOptions(),
-    ownCourse: !source || source.replace(/\s+/g, '').includes(ownCourse.replace(/\s+/g, '')) ? ownCourse : '',
+    source, department: blocked ? '' : value('department'), custom: blocked ? null : customOptions(), picked: pickedOptions(),
+    ownCourse: !blocked && (!source || source.replace(/\s+/g, '').includes(ownCourse.replace(/\s+/g, ''))) ? ownCourse : '',
     ownProblem: value('difficulty'),
     voc: vocProfile(),
   });
@@ -237,14 +286,14 @@ function guidedField([name, label, example, optional]) {
 
 function writingPage() {
   const i = state.step - 1;
-  const course = value('course');
+  const course = admission().blocked ? '' : value('course');
   const cues = [
     '先挑一個你親手做過的部分。你可以寫第一次失敗、改好一張表、練習一個步驟，或把事情交接給同學。',
     value('experience') ? `從你寫的經驗找線索：「${value('experience').slice(0, 100)}」做完這件事後，你還想多學什麼？` : '想想你在高職做過哪一件事，讓你對這個領域產生疑問或興趣。',
     course ? `你提到「${course}」。想像上完這門課後，你希望能自己完成哪個以前還做不到的練習？` : '想一件在大學想做的小作品或想解決的問題，再想需要先學會什麼。',
   ];
   return `<div class="prompt-box"><h3>可以從這裡想</h3><p>${escape(cues[i])}</p></div>
-  <p class="small choice-intro">先選一個符合你經驗或想法的提示，再在下面補一句自己的話。${i === 0 && vocProfile().ordered.length ? '高職素材已依甄選方向排序，請選自己實際做過的。' : ''}</p>
+  <p class="small choice-intro">先選一個符合你經驗或想法的提示，再在下面補一句自己的話。${i === 0 && vocProfile().ordered.length ? '請選自己實際修過或做過的高職素材。' : ''}</p>
   <div class="fields">${groups[i].map(guidedField).join('')}</div>
   <details class="disclosure"><summary>請 AI 幫我追問細節</summary><div class="actions">${button('coach', '產生兩個追問')}</div>
   <p class="small">${ai ? '會將本階段筆記與校系資料送給 OpenAI。請先移除姓名、學號等個資。' : '可複製只包含本階段筆記的提問指令。貼到外部 AI 前，請先移除個資。'}</p><p class="feedback research-text" id="coaching"></p></details>
@@ -272,6 +321,7 @@ function sidebar() {
   const [heading, body] = tips[state.step];
   const context = state.step
     ? `<div class="aside-card tinted"><h3>我的目標校系</h3><p>${escape(schoolName())}<br>${escape(value('year'))} 學年度入學</p>
+      ${admissionStatus()}
       ${value('sourceNotes') ? `<details class="disclosure"><summary>查看大學課程資料</summary><p class="research-text">${escape(value('sourceNotes'))}</p></details>` : ''}
       ${safeUrl(value('sourceUrl')) ? link(value('sourceUrl'), '我記下的官方來源') + '<br>' : ''}
       ${research() ? '<details class="disclosure"><summary>查看校系資料</summary>' + researchCard(research()) + '</details>' : ''}
@@ -353,9 +403,10 @@ function promptFor(task) {
     return `請查台灣高職「${school}」的「${department}」課程計畫。${year ? `核對 ${year} 學年度入學適用的版本。` : '未提供高職入學年，請標明查到的版本與其適用年度。'}優先查學校官網課程計畫書和國教署課程計畫平臺（${vocational.platform}）。核對表格標題的科別，列出 4 至 8 門專業科目或實習的正式名稱，包含可核對的校訂選修與專題，註明適用年度、必選修及官方連結或表號。若檢定資訊另有來源，列在科目清單之外。找不到同年度時說明缺少什麼。最後另列一個可複製區塊，各行只放一個核對過的科目名稱，供學生貼入高職課程欄位。`;
   }
   if (task === 'lookup') {
-    return `${school}\n請上網查四技二專甄選入學。核對完整校系和組別，再找當屆的四技課程規劃書、系網的培育重點，以及當屆甄選簡章或校系備審指引。若只有其他年度資料，標明實際年度與待確認項目。清楚說明哪些是官方審查要求、哪些是系所培育能力、哪些是寫作建議。每項列出官方網址與頁名。最後問三個簡短問題，分別幫高職生回想高中經驗、就讀動機及可做的學習計畫。`;
+    return `${school}\n請上網查四技二專甄選入學一般組。先從當年度官方招生分則逐一列出這個校系組的招生群類代碼、名稱與統測採計科目。請區分 21 資管類和 04 資電類。課名與科系名稱只能用來找資料，報名依招生群類及簡章規則。再找適用的四技課程規劃書、培育重點與備審指引。查不到當年度就寫待確認，若有引用其他年度資料請寫明年份。每項請附官方網址與頁名。`;
   }
-  const official = [research()?.text, value('sourceNotes'), safeUrl(value('sourceUrl'))].filter(Boolean).join('\n') || '待查';
+  const official = admission().blocked ? '招生群類待確認，只協助整理高中經驗和通用計畫，校系銜接標為待確認。' :
+    [research()?.text, value('sourceNotes'), safeUrl(value('sourceUrl'))].filter(Boolean).join('\n') || '待查';
   const background = `高職科別與課程（課表只能用來提示，學生做過的事以筆記為準）\n${vocContext() || '尚未提供'}\n\n目標大學校系資料\n${official}`;
   const writeNotes = (group) => group.filter(([name]) => value(name)).map(([name, label]) => `${label}\n${value(name)}`).join('\n\n') || '尚未填寫';
   if (task === 'coach') {
@@ -389,6 +440,10 @@ function applyOptions(output) {
 async function callAI(task, trigger) {
   const vocationalLookup = task === 'voc-lookup';
   if (!(vocationalLookup ? validateVocSchool() : validateTarget())) return;
+  if (task === 'options' && admission().blocked) {
+    feedback(admission().message, true);
+    return;
+  }
   if (task === 'options' && !optionSource() && !vocProfile().ordered.length) {
     feedback('請先提供高職或目標大學的課程資料。', true);
     return;
@@ -467,7 +522,7 @@ async function callAI(task, trigger) {
   } finally {
     pending = false;
     trigger.removeAttribute('aria-busy');
-    trigger.disabled = task === 'options' && !optionSource() && !vocProfile().ordered.length;
+    trigger.disabled = task === 'options' && (admission().blocked || (!optionSource() && !vocProfile().ordered.length));
   }
 }
 function assemble(example = false) {
@@ -581,18 +636,25 @@ $('#sheet').addEventListener('input', (event) => {
     state.fields[el.dataset.field] = el.value;
     if (previous !== targetKey()) {
       $('#sheet > form > .research-box')?.remove();
-      if (value('sourceUrl') || value('sourceNotes')) {
-        state.sourcesByTarget[previous] = { sourceUrl: value('sourceUrl'), sourceNotes: value('sourceNotes') };
+      const priorDetails = targetDetails();
+      if (Object.values(priorDetails).some(Boolean)) state.sourcesByTarget[previous] = priorDetails;
+      if (el.dataset.field === 'year') {
+        for (const [name, exam, placeholder] of [
+          ['examGroup', true, '尚未確認統測群類'], ['admissionGroup', false, '尚未查到招生群類'],
+        ]) {
+          if (!admissions.groupOptions(value('year'), exam).some(([code]) => code === value(name))) state.fields[name] = '';
+          $(`[data-field="${name}"]`).closest('label').outerHTML = groupSelect(name, exam ? '我報考的統測群類' : '這個志願的招生群類', exam, placeholder);
+        }
       }
       const matching = state.sourcesByTarget[targetKey()];
-      for (const field of ['sourceUrl', 'sourceNotes']) {
+      for (const field of targetFields) {
         state.fields[field] = matching?.[field] ?? '';
         const input = $(`[data-field="${field}"]`);
         if (input) input.value = state.fields[field];
       }
       if (research()) $('.vocation-entry').insertAdjacentHTML('beforebegin', researchCard(research()));
-    } else if (el.dataset.field === 'sourceUrl' || el.dataset.field === 'sourceNotes') {
-      state.sourcesByTarget[targetKey()] = { sourceUrl: value('sourceUrl'), sourceNotes: value('sourceNotes') };
+    } else if (targetFields.includes(el.dataset.field)) {
+      state.sourcesByTarget[targetKey()] = targetDetails();
     }
     if (previousVoc !== vocKey()) {
       const matching = state.sourcesByVocSchool[vocKey()];
@@ -606,6 +668,9 @@ $('#sheet').addEventListener('input', (event) => {
     }
     if (state.step === 0) {
       updateOptionsStatus();
+      const groupStatus = $('#admission-status');
+      const groupContent = admissionStatus();
+      if (groupStatus.innerHTML !== groupContent) groupStatus.innerHTML = groupContent;
       const status = $('#voc-status');
       const content = vocStatus();
       if (status.innerHTML !== content) status.innerHTML = content;
