@@ -103,6 +103,9 @@ textarea { resize: vertical; line-height: 1.7; }
 .disclosure .fields { margin-top: 11px; }
 .disclosure .actions { margin-top: 10px; }
 .source-entry { padding: 15px 16px; border: 1px solid var(--line); border-radius: 12px; background: #faf8ff; }
+.vocation-entry { margin-top: 14px; }
+.vocation-entry h3 { margin-bottom: 10px; }
+.vocation-entry .research-box { margin-top: 9px; }
 .choice-intro { margin-bottom: 11px; }
 .guided-field { min-width: 0; border: 1px solid var(--line); padding: 15px; border-radius: 12px; }
 .guided-field h3 { margin-bottom: 8px; font-size: 1rem; }
