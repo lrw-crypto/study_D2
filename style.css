@@ -88,7 +88,7 @@ a { color: var(--brand); text-underline-offset: .2em; }
 
 /* 區塊 */
 .panel { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; display: grid; gap: 12px; }
-.panel-title { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; }
+.panel-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 1.1rem; }
 .dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-size: .9rem; flex: none; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field { display: grid; gap: 6px; }

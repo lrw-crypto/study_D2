@@ -296,9 +296,9 @@ function checks(t, i) {
   }
   if (i === 2) {
     ['近程', '中程', '遠程'].forEach((k) => { if (!text.includes(k)) list.push({ level: 'warn', msg: `還沒有寫「${k}」的計畫。` }); });
-    if (!/\d/.test(text)) list.push({ level: 'warn', msg: '計畫裡沒有任何數字。加上分數、時間或次數，讓目標可以檢核。' });
+    if (!/\\d|[一二三四五六七八九十兩幾]+(?:次|個|名|週|周|天|小時|分鐘|分|年|人|項|張|盤|學期|月|頁|筆|元|級)/.test(text)) list.push({ level: 'warn', msg: '計畫裡沒有任何數字。加上分數、時間或次數，讓目標可以檢核。' });
   }
-  if (i === 0 && !/\d/.test(text)) list.push({ level: 'tip', msg: '反思裡加一個數字（分數、次數、尺寸、金額）會更具體。' });
+  if (i === 0 && !/\\d|[一二三四五六七八九十兩幾]+(?:次|個|名|週|周|天|小時|分鐘|分|年|人|項|張|盤|學期|月|頁|筆|元|級)/.test(text)) list.push({ level: 'tip', msg: '反思裡加一個數字（分數、次數、尺寸、金額）會更具體。' });
   D2.vague.forEach(([re, msg]) => { if (re.test(text)) list.push({ level: 'tip', msg }); });
   return list;
 }
