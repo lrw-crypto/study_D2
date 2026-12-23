@@ -10,6 +10,7 @@ const CN = '一二三';
 const BEATS = ['scene', 'difficulty', 'action', 'result', 'gain'];
 const MOTS = ['spark', 'prep', 'know', 'connect', 'why'];
 const PLANS = ['near', 'mid', 'far'];
+const PLAN_HEADS = Object.values(D2.planShapes).flatMap((p) => p.heads);
 const STEPS = [
   { label: '我與目標', title: '先選科別和想申請的校系', intro: '後面的問題會跟著你的科別和目標科系調整。' },
   { label: '挖素材', title: '先找只有你寫得出來的事', intro: '還不用寫作文。看到有感覺的題目，用一句話記下來就好。' },
@@ -626,7 +627,9 @@ function checks(t, i) {
     if (count(text) > 80 && count(t.drafts[0]) > 80 && !t.skip[0] && sharedBits(t.drafts[0], text, t) < 2) add('tip', '動機和前面的故事好像沒有接起來。故事裡哪一個問題，讓你想念這個系？');
   }
   if (i === 2) {
-    if (!hasNumber(text) && !/\d|[一二兩三四五六七八九十]+(次|個|張|週|天|小時|分鐘|份|年)/.test(text)) add('warn', '計畫裡沒有數字。加上時間、次數或數量，才看得出做到了沒有。');
+    // 小標和編號「1. 」是網站加的，不算學生寫的數字
+    const mine = strip(text, PLAN_HEADS).replace(/^\s*[(（]?\d+[)）.、．]\s*/gm, '');
+    if (!hasNumber(mine) && !/\d|[一二兩三四五六七八九十]+(次|個|張|週|天|小時|分鐘|份|年)/.test(mine)) add('warn', '計畫裡沒有數字。加上時間、次數或數量，才看得出做到了沒有。');
     const before = `${t.drafts[0]}。${t.drafts[1]}`;
     if (count(text) > 60 && count(before) > 120 && sharedBits(before, text, t) < 3) add('warn', '計畫好像沒有接到前面的故事和動機，換別人來用也可以。放一件從你的故事長出來的事。');
   }
@@ -859,8 +862,7 @@ function exportText(t = T()) {
   return `D2 學習歷程自述\n${targetName(t)}\n\n${table ? `個人簡表\n${table}\n\n` : ''}${exportParts(t).map(([title, body], n) => `${CN[n]}、${title}\n${body}`).join('\n\n')}\n`;
 }
 function printHtml(t = T()) {
-  const heads = Object.values(D2.planShapes).flatMap((p) => p.heads);
-  const line = (l) => (/^【.*】$/.test(l) ? `<h3>${esc(l.slice(1, -1))}</h3>` : heads.includes(l) ? `<h3>${esc(l)}</h3>` : /^\d+\. /.test(l) ? `<p class="li">${esc(l)}</p>` : `<p>${esc(l)}</p>`);
+  const line = (l) => (/^【.*】$/.test(l) ? `<h3>${esc(l.slice(1, -1))}</h3>` : PLAN_HEADS.includes(l) ? `<h3>${esc(l)}</h3>` : /^\d+\. /.test(l) ? `<p class="li">${esc(l)}</p>` : `<p>${esc(l)}</p>`);
   const rows = resumeRows();
   return `<h1>D2 學習歷程自述</h1><p class="p-sub">${esc(targetName(t))}</p>
     ${rows.length ? `<table>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
