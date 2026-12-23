@@ -203,11 +203,25 @@ function schoolsIn(text) {
   for (const [n, i] of schoolNames) if (rest.includes(n)) { found.add(i); rest = rest.replaceAll(n, '■'); }
   return found;
 }
-const sampleGrams = grams([...D2.examples.flatMap((e) => [e.core, ...e.sections]), ...Object.values(D2.contrast).flatMap((g) => Object.values(g).flatMap((c) => [c.good, c.bad]))].join('。'), 11);
+// 抄範例只比「別人的故事」。網站給的開頭和小標、「」裡的課名、證照全名、英文字，學生寫一樣很正常，先拿掉
+const siteWords = [];
+JSON.stringify(D2, (k, v) => { if (/^(start|planStarts|heads)$/.test(k)) siteWords.push(...v.map(norm)); return v; });
+const siteRe = new RegExp(siteWords.filter((s) => s.length > 3).sort((a, b) => b.length - a.length).join('|'));
+const storyGrams = (text, n) => new Set(sentences(text.replace(/「[^」]{2,14}」|[\u4e00-\u9fff]{2,16}[甲乙丙]級(檢定)?|[A-Za-z]+/g, '。'))
+  .flatMap((s) => norm(s).split(siteRe)).flatMap((s) => [...grams(s, n)]));
+const COPY_RUN = 15; // 整句照抄：連續 15 個字一樣。再短會碰到誰都會寫的話，像「我也考慮過財務金融系，因為」
+const COPY_PART = 0.2; // 抄來改幾個字：整段有兩成和同一篇範例一樣。自己寫的稿實測都不到一成
+// 罐頭版對照不用比，scanCanned 會提醒
+const sampleRuns = storyGrams([...D2.examples.flatMap((e) => [e.core, ...e.sections]), ...Object.values(D2.contrast).flatMap((g) => Object.values(g).map((c) => c.good))].join('\n'), COPY_RUN);
+const sampleParts = D2.examples.flatMap((e) => e.sections.map((s) => storyGrams(s, 4)));
 function copiedFrom(text, t) {
-  const plain = strip(text, ownNames(t)).replace(/「[^」]{2,14}」/g, '。');
-  for (const s of sentences(plain)) for (const g of grams(s, 11)) if (sampleGrams.has(g)) return s;
-  return '';
+  const list = sentences(strip(text, ownNames(t)));
+  const same = list.find((s) => overlap(storyGrams(s, COPY_RUN), sampleRuns));
+  if (same) return same;
+  const own = storyGrams(text, 4);
+  const from = own.size < 40 ? null : sampleParts.find((g) => overlap(own, g) / own.size > COPY_PART);
+  const like = (s) => overlap(storyGrams(s, 4), from);
+  return from ? list.sort((a, b) => like(b) - like(a))[0] : '';
 }
 const draftOf = (t, i) => (t.skip[i] ? '' : t.edited[i] ? t.drafts[i] : compose(t)[i]);
 function twinTarget(t, i) {
@@ -584,7 +598,7 @@ function checks(t, i) {
   const others = [...schoolsIn(text)].filter((g) => g !== own).map((g) => D2.schools[g][0]);
   if (others.length) add('warn', `文中提到「${others.join('、')}」。如果是從別校的稿改過來，記得改成${t.school ? `「${t.school}」` : '目前的學校'}；如果你真的想提到這所學校，可以忽略。`);
   const copied = demo ? '' : copiedFrom(text, t);
-  if (copied) add('warn', '這句和網站的範例一樣。範例是別人的故事，換成你自己的。', { sentence: copied });
+  if (copied) add('warn', '這句和網站的範例很像。範例是別人的故事，換成你自己的。', { sentence: copied });
   const twin = i && twinTarget(t, i);
   if (twin) add('warn', `這一段有 ${Math.round(twin.r * 100)}% 和「${twin.name}」一樣。兩個系教的東西不同，至少要換掉課名、你做過的準備和想弄懂的問題。`);
 
