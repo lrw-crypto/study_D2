@@ -287,7 +287,7 @@ dialog[open] { display: flex; flex-direction: column; }
 }
 
 @media print {
-  body { background: #fff; }
+  :root, body { background: #fff; }
   body > *:not(#print-copy) { display: none !important; }
   #print-copy { display: block; font-size: 12pt; line-height: 1.8; }
   #print-copy h1 { font-size: 18pt; margin-bottom: 4pt; }

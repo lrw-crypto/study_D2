@@ -176,8 +176,14 @@ function scanCanned(text, sec) {
   const seen = new Set();
   return hits.filter((h) => !seen.has(h.sentence) && seen.add(h.sentence)).sort((a, b) => a.at - b.at);
 }
-// 「第一次」「一張紙」不算數字；「八分鐘」「三次」「19.9」才算
-const hasNumber = (s) => /\d|([二兩三四五六七八九十百]|半)(次|個|張|支|分|元|塊|天|週|小時|秒|人|頁|筆|句|杯|組|節|圈|遍|公分|倍)/.test(s.replace(/第\s*[\d一二三四五六七八九十]+/g, ''));
+// 「第一次」「一張紙」「高二分組」「十分重要」不算數字；「八分鐘」「二十一次」「兩百份」「19.9」才算
+const UNITS = '次個張支分元塊天週周秒人頁筆句杯組節圈遍倍趟箱條片顆粒包盒袋瓶桶碗盤桌場份'; // 也可以接在「半」後面
+const MORE_UNITS = '位名項種件本篇題間家台臺首根棒隻雙枝把套堂道則部座幅輛刀';
+const LONG_UNITS = '小時|公[分尺斤里克升]|毫米|度(?!過|假)|門課|通電話';
+const NUMBER = new RegExp(`\\d|半(?:[${UNITS}]|${LONG_UNITS})|(?:[二兩三四五六七八九十百千]|萬(?!一))[一二兩三四五六七八九十百千萬]*[多幾餘來]?(?:[${UNITS}${MORE_UNITS}]|${LONG_UNITS})`);
+const NOT_NUMBER = new RegExp(`第\\s*[\\d一二三四五六七八九十百]+|(?:[高國][一二三]|[大專小][一二三四五六])(?!倍|${LONG_UNITS})|百分之?百|萬分(?!之)|三分鐘熱度`, 'g');
+const hasNumber = (s) => NUMBER.test(s.replace(NOT_NUMBER, '，')
+  .replace(/([二兩三四五六七八九十百]?)(十分(?!鐘|之)|四周)/g, (m, before) => (before ? m : '，')));
 const DETAIL = [
   ['數字', { test: hasNumber }],
   ['人物', /老師|師傅|同學|學長|學姊|學姐|學弟|學妹|組員|隊友|教練|監評|外師|阿姨|叔叔|伯伯|客人|店長|老闆|同事|爸|媽|阿公|阿嬤|奶奶|爺爺|哥|姊|弟|妹/],
@@ -620,7 +626,7 @@ function checks(t, i) {
     if (count(text) > 80 && count(t.drafts[0]) > 80 && !t.skip[0] && sharedBits(t.drafts[0], text, t) < 2) add('tip', '動機和前面的故事好像沒有接起來。故事裡哪一個問題，讓你想念這個系？');
   }
   if (i === 2) {
-    if (!/\d|[一二兩三四五六七八九十]+(次|個|張|週|天|小時|分鐘|份|年)/.test(text)) add('warn', '計畫裡沒有數字。加上時間、次數或數量，才看得出做到了沒有。');
+    if (!hasNumber(text) && !/\d|[一二兩三四五六七八九十]+(次|個|張|週|天|小時|分鐘|份|年)/.test(text)) add('warn', '計畫裡沒有數字。加上時間、次數或數量，才看得出做到了沒有。');
     const before = `${t.drafts[0]}。${t.drafts[1]}`;
     if (count(text) > 60 && count(before) > 120 && sharedBits(before, text, t) < 3) add('warn', '計畫好像沒有接到前面的故事和動機，換別人來用也可以。放一件從你的故事長出來的事。');
   }
